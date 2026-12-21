@@ -13,22 +13,60 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
-          'icon.svg',
-          'apple-touch-icon.png',
+          'icon-n-192.png',
+          'icon-n-512.png',
+          'icon-n-maskable-512.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
-          'assets/aistudio/Square150x150Logo.scale-400_3c6c73c7.png',
-          'manifest.json',
+          'apple-touch-icon.png',
+          'pdf.worker.min.mjs',
         ],
-        manifest: false,
+        manifest: {
+          id: 'notes-priyanshu-v4',
+          name: 'Notes',
+          short_name: 'Note',
+          description: 'For managing file and pdf.',
+          theme_color: '#000000',
+          background_color: '#000000',
+          display: 'standalone',
+          start_url: '/?v=4',
+          scope: '/',
+          dir: 'ltr',
+          orientation: 'any',
+          categories: ['productivity'],
+          icons: [
+            {
+              src: '/icon-n-192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/icon-n-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/icon-n-maskable-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+        },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,mjs}'],
           navigateFallbackDenylist: [/^\/api\//],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
         },
         devOptions: {
-          enabled: false,
+          enabled: true,
+          type: 'module',
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
@@ -53,17 +91,7 @@ export default defineConfig(() => {
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {
-      include: [
-        'react',
-        'react-dom',
-        'react-dom/client',
-        'lucide-react',
-        'pdfjs-dist',
-        'pdf-lib',
-        'firebase/app',
-        'firebase/auth',
-        'firebase/firestore',
-      ],
+      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

@@ -102,8 +102,9 @@ export function triggerBlobDownload(filename: string, bytes: Uint8Array | ArrayB
 
 export async function sharePdfFile(
   filename: string,
-  buffer: ArrayBuffer | Uint8Array
-): Promise<'shared' | 'downloaded'> {
+  buffer: ArrayBuffer | Uint8Array,
+  options?: { fallbackDownload?: boolean }
+): Promise<'shared' | 'cancelled' | 'unsupported' | 'downloaded'> {
   const safeName = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
   const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   const copy = new Uint8Array(u8.length);
@@ -122,9 +123,16 @@ export async function sharePdfFile(
         files: [file],
       });
       return 'shared';
-    } catch {
-      // Fall back to local download if user cancels or share fails
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+      if (options?.fallbackDownload === false) {
+        return 'unsupported';
+      }
     }
+  } else if (options?.fallbackDownload === false) {
+    return 'unsupported';
   }
 
   triggerBlobDownload(safeName, copy);
@@ -135,7 +143,7 @@ export async function extractPdfText(buffer: ArrayBuffer): Promise<string> {
   const pdfjsLib = await import('pdfjs-dist');
   pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
   const copy = buffer.slice(0);
-  const loadingTask = (pdfjsLib.getDocument as any)({ data: new Uint8Array(copy), disableWorker: true });
+  const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(copy) });
   try {
     const doc = await loadingTask.promise;
     const parts: string[] = [];
@@ -144,7 +152,7 @@ export async function extractPdfText(buffer: ArrayBuffer): Promise<string> {
       const page = await doc.getPage(i);
       const tc = await page.getTextContent();
       const line = tc.items
-        .map((item: any) => ('str' in item ? item.str : ''))
+        .map((item) => ('str' in item ? item.str : ''))
         .join(' ')
         .replace(/\s+/g, ' ')
         .trim();

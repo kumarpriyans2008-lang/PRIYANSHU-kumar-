@@ -3,11 +3,14 @@ export interface ChatTurn {
   text: string;
 }
 
+export type AssistantMode = 'fast' | 'strong';
+
 export interface AssistantRequest {
   messages: ChatTurn[];
   pageImage?: string | null;
   pageNumber?: number | null;
   fileName?: string;
+  mode?: AssistantMode;
   signal?: AbortSignal;
   /** Called with the full reply so far each time new text arrives. */
   onText: (fullText: string) => void;
@@ -24,6 +27,7 @@ export async function streamAssistantReply(req: AssistantRequest): Promise<strin
       pageImage: req.pageImage ?? null,
       pageNumber: req.pageNumber ?? null,
       fileName: req.fileName ?? '',
+      mode: req.mode ?? 'fast',
     }),
   });
 

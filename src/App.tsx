@@ -214,11 +214,16 @@ export default function App() {
     blobUrl: string;
   } | null>(null);
   const [downloadSheet, setDownloadSheet] = useState<{
+    title?: string;
     filename: string;
     blobUrl: string;
     sizeBytes: number;
     bytes: Uint8Array | ArrayBuffer;
     subtitle: string;
+    externalAppLabel?: string;
+    externalAppUrl?: string;
+    sourceFile?: NoteFileItem;
+    sourceBuffer?: ArrayBuffer;
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -626,16 +631,32 @@ export default function App() {
   };
 
   const openDownloadLinkSheet = useCallback(
-    (filename: string, bytes: Uint8Array | ArrayBuffer, subtitle: string) => {
+    (
+      filename: string,
+      bytes: Uint8Array | ArrayBuffer,
+      subtitle: string,
+      extra?: {
+        title?: string;
+        externalAppLabel?: string;
+        externalAppUrl?: string;
+        sourceFile?: NoteFileItem;
+        sourceBuffer?: ArrayBuffer;
+      }
+    ) => {
       setDownloadSheet((prev) => {
         if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
         const blobUrl = createPdfBlobUrl(bytes);
         return {
+          title: extra?.title,
           filename: filename.endsWith('.pdf') ? filename : `${filename}.pdf`,
           blobUrl,
           sizeBytes: bytes.byteLength,
           bytes,
           subtitle,
+          externalAppLabel: extra?.externalAppLabel,
+          externalAppUrl: extra?.externalAppUrl,
+          sourceFile: extra?.sourceFile,
+          sourceBuffer: extra?.sourceBuffer,
         };
       });
     },
@@ -674,24 +695,44 @@ export default function App() {
             initialTool: 'hand',
           });
           break;
-        case 'documents-preview':
-          setActiveViewer({
-            file,
-            buffer: buf,
-            previewOnly: true,
-            viewerLabel: 'Documents Preview',
-            initialTool: 'hand',
-          });
+        case 'documents-preview': {
+          const res = await sharePdfFile(file.name, buf, { fallbackDownload: false });
+          if (res === 'shared') {
+            showToast('Opened in external app chooser.');
+          } else if (res === 'unsupported') {
+            openDownloadLinkSheet(
+              file.name,
+              buf,
+              'Tap Open in Another App to hand this PDF directly to Documents, Files, or your phone’s PDF viewer, or open it in a new browser tab.',
+              {
+                title: 'Open with Documents Preview',
+                sourceFile: file,
+                sourceBuffer: buf,
+              }
+            );
+          }
           break;
-        case 'drive-viewer':
-          setActiveViewer({
-            file,
-            buffer: buf,
-            previewOnly: true,
-            viewerLabel: 'Drive PDF Viewer',
-            initialTool: 'hand',
-          });
+        }
+        case 'drive-viewer': {
+          const res = await sharePdfFile(file.name, buf, { fallbackDownload: false });
+          if (res === 'shared') {
+            showToast('Opened app chooser — select Google Drive.');
+          } else if (res === 'unsupported') {
+            openDownloadLinkSheet(
+              file.name,
+              buf,
+              'Tap Open in Another App and pick Google Drive from your phone’s share sheet, or open the Drive app directly below.',
+              {
+                title: 'Open with Google Drive',
+                externalAppLabel: 'Open Drive App',
+                externalAppUrl: 'https://drive.google.com/drive/my-drive',
+                sourceFile: file,
+                sourceBuffer: buf,
+              }
+            );
+          }
           break;
+        }
         case 'files-google':
           triggerBlobDownload(file.name, buf);
           openDownloadLinkSheet(file.name, buf, 'Ready to save via Files or open in browser');
@@ -1145,10 +1186,10 @@ export default function App() {
                 </button>
               )}
               <div className="min-w-0">
-                <h1 className="text-[20px] font-bold tracking-normal truncate leading-[1.2]">
+                <h1 className="text-[25px] sm:text-[26px] font-extrabold tracking-tight truncate leading-[1.15] text-slate-900 dark:text-white">
                   {headerTitle}
                 </h1>
-                <p className="text-[13px] text-slate-500 dark:text-[#8E8E93] font-normal leading-tight mt-0.5 tabular-nums">
+                <p className="text-[13.5px] text-slate-500 dark:text-zinc-400 font-medium leading-tight mt-0.5 tabular-nums">
                   {totalItemsInCurrentView} {totalItemsInCurrentView === 1 ? 'item' : 'items'} in total
                   {!isOnline ? ' · Offline' : ''}
                 </p>
@@ -1418,14 +1459,14 @@ export default function App() {
         {sidebarFilter === 'browse' && (breadcrumbs.length > 1 || visibleFiles.length > 0) && breadcrumbs.length > 0 && (
           <nav
             aria-label="Breadcrumb"
-            className="px-4 sm:px-6 py-2 flex items-center gap-1.5 text-[13px] font-normal overflow-x-auto whitespace-nowrap"
+            className="px-4 sm:px-6 py-2 flex items-center gap-2 text-[14px] font-bold tracking-wide overflow-x-auto whitespace-nowrap"
           >
             {breadcrumbs.map((crumb, idx) => {
               const isLast = idx === breadcrumbs.length - 1;
               return (
                 <React.Fragment key={crumb.id}>
                   {idx > 0 && (
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-600 shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" />
                   )}
                   <button
                     type="button"
@@ -1433,10 +1474,10 @@ export default function App() {
                       setCurrentFolderId(crumb.id);
                       setSelectedFileIds(new Set());
                     }}
-                    className={`font-bold transition-colors ${
+                    className={`font-extrabold transition-colors ${
                       isLast
                         ? `${activeChapterTheme.lightAccentText} ${activeChapterTheme.darkAccentText}`
-                        : 'text-slate-600 dark:text-[#E5E5EA] hover:text-slate-900 dark:hover:text-white'
+                        : 'text-slate-600 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     {crumb.name}
@@ -1489,10 +1530,10 @@ export default function App() {
                               hasFiles={count > 0}
                               themeId={iconTheme}
                             />
-                            <span className="text-[14px] font-bold text-slate-900 dark:text-white leading-[1.25] line-clamp-2 max-w-[104px]">
+                            <span className="text-[15px] font-extrabold tracking-[-0.01em] text-slate-900 dark:text-white leading-[1.25] line-clamp-2 max-w-[116px]">
                               {folder.name}
                             </span>
-                            <span className="mt-1 text-[12px] text-slate-500 dark:text-[#8E8E93] font-normal tabular-nums">
+                            <span className="mt-1 text-[12.5px] text-slate-500 dark:text-zinc-400 font-medium tabular-nums">
                               {count} {count === 1 ? 'item' : 'items'}
                             </span>
                           </button>
@@ -1581,32 +1622,27 @@ export default function App() {
                         >
                           <PdfFileIcon locked={!file.accessGranted} className="w-11 h-[52px]" />
                           <div className="min-w-0 flex-1">
-                            <p className="text-[16px] font-normal text-slate-900 dark:text-white truncate">
+                            <p className="text-[17px] font-bold tracking-[-0.01em] text-slate-900 dark:text-white leading-snug truncate">
                               {file.name}
                             </p>
-                            <div className="mt-0.5 flex items-center gap-x-1.5 text-[13px] text-slate-500 dark:text-[#8E8E93] font-normal whitespace-nowrap overflow-hidden text-ellipsis">
-                              <span>{formatFileSize(file.sizeBytes)}</span>
-                              <span aria-hidden="true">|</span>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-slate-500 dark:text-zinc-400 font-medium">
+                              <span className="tabular-nums">{formatFileSize(file.sizeBytes)}</span>
+                              <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">·</span>
                               <span>{file.dateLabel}</span>
                               {!file.accessGranted && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="text-amber-600 dark:text-amber-400">Restricted</span>
-                                </>
+                                <span className="text-[12px] font-semibold text-amber-600 dark:text-amber-400">
+                                  Restricted
+                                </span>
                               )}
                               {fileAnnCount > 0 && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className={`${activeChapterTheme.lightAccentText} ${activeChapterTheme.darkAccentText}`}>
-                                    {fileAnnCount} {fileAnnCount === 1 ? 'note' : 'notes'}
-                                  </span>
-                                </>
+                                <span className={`text-[12px] font-semibold ${activeChapterTheme.lightAccentText} ${activeChapterTheme.darkAccentText}`}>
+                                  {fileAnnCount} {fileAnnCount === 1 ? 'note' : 'notes'}
+                                </span>
                               )}
                               {file.tags.length > 0 && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="truncate">{file.tags.join(', ')}</span>
-                                </>
+                                <span className="text-[12px] font-semibold text-slate-600 dark:text-zinc-300">
+                                  {file.tags.join(', ')}
+                                </span>
                               )}
                             </div>
                           </div>
@@ -1621,7 +1657,7 @@ export default function App() {
                                 setOpenWithFile(file);
                               }}
                               aria-label={`Open ${file.name} with`}
-                              className="px-3 py-1.5 rounded-xl text-[12px] font-normal text-slate-700 dark:text-zinc-200 bg-slate-200/80 dark:bg-zinc-900 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-400 transition-colors whitespace-nowrap min-h-[38px]"
+                              className="px-3.5 py-2 rounded-xl text-[12.5px] font-semibold text-slate-800 dark:text-zinc-100 bg-slate-200/80 dark:bg-zinc-900/90 border border-slate-300/60 dark:border-white/10 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-300 transition-colors whitespace-nowrap min-h-[38px]"
                             >
                               Open with
                             </button>
@@ -2073,7 +2109,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Direct PDF Download Link Sheet */}
+      {/* Direct PDF Download & External App Handoff Sheet */}
       {downloadSheet && (
         <div
           className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4"
@@ -2085,7 +2121,9 @@ export default function App() {
           >
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-base font-medium truncate">Download &amp; Open PDF</h3>
+                <h3 className="text-base font-semibold truncate">
+                  {downloadSheet.title || 'Download & Open PDF'}
+                </h3>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                   {downloadSheet.filename} · {formatFileSize(downloadSheet.sizeBytes)}
                 </p>
@@ -2101,40 +2139,85 @@ export default function App() {
             </div>
 
             <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
-              {downloadSheet.subtitle}. Tap <strong>Download PDF File</strong> to save it directly to your device, or <strong>Open Link in Browser</strong> if you are using an in-app preview.
+              {downloadSheet.subtitle}
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-              <a
-                href={downloadSheet.blobUrl}
-                download={downloadSheet.filename}
-                className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-[#0A84FF] text-white text-sm font-medium hover:opacity-90 min-h-[46px]"
-              >
-                <Download className="w-4 h-4" />
-                Download PDF File
-              </a>
-              <a
-                href={downloadSheet.blobUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-white text-sm font-medium hover:bg-slate-200 dark:hover:bg-zinc-700 min-h-[46px]"
-              >
-                <ExternalLink className="w-4 h-4" />
-                Open Link in Browser
-              </a>
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
+            <div className="grid grid-cols-1 gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await sharePdfFile(downloadSheet.filename, downloadSheet.bytes);
-                  showToast(res === 'shared' ? 'Shared PDF.' : `Saved ${downloadSheet.filename}`);
+                  const res = await sharePdfFile(downloadSheet.filename, downloadSheet.bytes, {
+                    fallbackDownload: false,
+                  });
+                  if (res === 'shared') {
+                    showToast('Opened in external app.');
+                    closeDownloadLinkSheet();
+                  } else if (res === 'unsupported') {
+                    showToast('Device share menu blocked in this preview — use Open in Browser or Download.');
+                  }
                 }}
-                className="text-xs text-sky-600 dark:text-sky-400 hover:underline py-1"
+                className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-[#0A84FF] text-white text-sm font-semibold hover:opacity-90 min-h-[46px]"
               >
-                Share via device menu
+                <ExternalLink className="w-4 h-4" />
+                Open in Another App (Share Sheet)
               </button>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <a
+                  href={downloadSheet.blobUrl}
+                  download={downloadSheet.filename}
+                  className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-white text-xs font-semibold hover:bg-slate-200 dark:hover:bg-zinc-700 min-h-[44px]"
+                >
+                  <Download className="w-4 h-4" />
+                  Download PDF
+                </a>
+                {downloadSheet.externalAppUrl ? (
+                  <a
+                    href={downloadSheet.externalAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 min-h-[44px]"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    {downloadSheet.externalAppLabel || 'Open App'}
+                  </a>
+                ) : (
+                  <a
+                    href={downloadSheet.blobUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-white text-xs font-semibold hover:bg-slate-200 dark:hover:bg-zinc-700 min-h-[44px]"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    Open in Browser
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              {downloadSheet.sourceFile && downloadSheet.sourceBuffer ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const f = downloadSheet.sourceFile!;
+                    const b = downloadSheet.sourceBuffer!;
+                    closeDownloadLinkSheet();
+                    setActiveViewer({
+                      file: f,
+                      buffer: b,
+                      previewOnly: false,
+                      viewerLabel: 'Notes Reader',
+                      initialTool: 'hand',
+                    });
+                  }}
+                  className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline py-1"
+                >
+                  Read in Notes instead
+                </button>
+              ) : (
+                <span />
+              )}
               <button
                 type="button"
                 onClick={closeDownloadLinkSheet}

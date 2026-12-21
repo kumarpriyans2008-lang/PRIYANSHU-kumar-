@@ -1,6 +1,8 @@
-import React from 'react';
-import { BookOpen, FileCheck2, Link2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, Columns2, FileCheck2, Link2, Rows2 } from 'lucide-react';
 import type { NoteFileItem, OpenWithAppId } from '../types';
+
+const PDF_LAYOUT_KEY = 'notes-pdf-layout';
 
 interface OpenWithSheetProps {
   file: NoteFileItem | null;
@@ -13,7 +15,33 @@ export const OpenWithSheet: React.FC<OpenWithSheetProps> = ({
   onClose,
   onSelectApp,
 }) => {
+  const [pdfLayout, setPdfLayout] = useState<'vertical' | 'horizontal'>(() => {
+    try {
+      return localStorage.getItem(PDF_LAYOUT_KEY) === 'horizontal' ? 'horizontal' : 'vertical';
+    } catch {
+      return 'vertical';
+    }
+  });
+
+  useEffect(() => {
+    if (!file) return;
+    try {
+      setPdfLayout(localStorage.getItem(PDF_LAYOUT_KEY) === 'horizontal' ? 'horizontal' : 'vertical');
+    } catch {
+      // ignore storage errors
+    }
+  }, [file]);
+
   if (!file) return null;
+
+  const chooseLayout = (mode: 'vertical' | 'horizontal') => {
+    setPdfLayout(mode);
+    try {
+      localStorage.setItem(PDF_LAYOUT_KEY, mode);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const targets: {
     id: OpenWithAppId;
@@ -24,7 +52,7 @@ export const OpenWithSheet: React.FC<OpenWithSheetProps> = ({
     {
       id: 'documents-preview',
       label: 'Documents',
-      sublabel: 'Quick Preview',
+      sublabel: 'External App',
       renderIcon: () => (
         <div className="w-[54px] h-[54px] rounded-[14px] bg-white flex items-center justify-center shadow-sm">
           <svg viewBox="0 0 40 40" className="w-9 h-9" fill="none">
@@ -69,7 +97,7 @@ export const OpenWithSheet: React.FC<OpenWithSheetProps> = ({
     {
       id: 'drive-viewer',
       label: 'Drive',
-      sublabel: 'Drive PDF Viewer',
+      sublabel: 'External App',
       renderIcon: () => (
         <div className="w-[54px] h-[54px] rounded-[14px] bg-white flex items-center justify-center shadow-sm">
           <svg viewBox="0 0 40 40" className="w-9 h-9" fill="none">
@@ -147,13 +175,39 @@ export const OpenWithSheet: React.FC<OpenWithSheetProps> = ({
         className="w-full sm:max-w-[420px] rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#262629] text-slate-900 dark:text-white px-5 pt-6 pb-5 shadow-2xl animate-sheet-up"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="text-center mb-6">
+        <div className="text-center mb-5">
           <h2 id="open-with-title" className="text-[19px] font-normal tracking-normal">
             Open with
           </h2>
           <p className="mt-1 text-[12px] text-slate-500 dark:text-[#98989E] truncate px-4">
             {file.name}
           </p>
+          <div className="mt-3 inline-flex items-center p-1 rounded-full bg-slate-100 dark:bg-white/[0.08] border border-slate-200/70 dark:border-white/10">
+            <button
+              type="button"
+              onClick={() => chooseLayout('vertical')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium transition-colors ${
+                pdfLayout === 'vertical'
+                  ? 'bg-white dark:bg-sky-500/25 text-slate-900 dark:text-sky-200 shadow-sm'
+                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200'
+              }`}
+            >
+              <Rows2 className="w-3.5 h-3.5" />
+              Vertical
+            </button>
+            <button
+              type="button"
+              onClick={() => chooseLayout('horizontal')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium transition-colors ${
+                pdfLayout === 'horizontal'
+                  ? 'bg-white dark:bg-sky-500/25 text-slate-900 dark:text-sky-200 shadow-sm'
+                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200'
+              }`}
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              Horizontal
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-4 gap-y-5 gap-x-2">

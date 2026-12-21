@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#0B0B0D"/>
-  <path d="M96 168C96 141.49 117.49 120 144 120H214.627C227.358 120 239.567 125.057 248.569 134.059L272 157.49H368C394.51 157.49 416 178.98 416 205.49V352C416 378.51 394.51 400 368 400H144C117.49 400 96 378.51 96 352V168Z" fill="#5BBCE8"/>
-  <rect x="96" y="180" width="320" height="220" rx="44" fill="#81D4FA"/>
-  <rect x="134" y="214" width="44" height="12" rx="6" fill="#3B9ECF"/>
-  <path d="M300 248H352L376 272V354C376 360.627 370.627 366 364 366H300C293.373 366 288 360.627 288 354V260C288 253.373 293.373 248 300 248Z" fill="#DC2626"/>
-  <path d="M352 248L376 272H356C353.791 272 352 270.209 352 268V248Z" fill="#FCA5A5"/>
+  <rect width="512" height="512" fill="#000000"/>
+  <defs>
+    <linearGradient id="nGrad" x1="128" y1="108" x2="384" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="52%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#67e8f9"/>
+    </linearGradient>
+  </defs>
+  <path d="M148 396V116H202L310 296V116H364V396H310L202 216V396H148Z" fill="url(#nGrad)"/>
 </svg>
