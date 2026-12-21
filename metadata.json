@@ -1,0 +1,6 @@
+{
+  "name": "Notes",
+  "description": "Selective-access PDF file manager and handwritten annotation studio with dark mode, cloud sync, and offline access.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

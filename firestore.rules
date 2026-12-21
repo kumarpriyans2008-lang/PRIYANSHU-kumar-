@@ -1,0 +1,250 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Reusable Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function hasFileAccess(userId, fileId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/files/$(fileId)) &&
+        get(/databases/$(database)/documents/users/$(userId)/files/$(fileId)).data.ownerId == request.auth.uid &&
+        get(/databases/$(database)/documents/users/$(userId)/files/$(fileId)).data.accessGranted == true;
+    }
+
+    // Pillar 2: Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'theme', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'theme', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.theme in ['dark', 'light'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFolder(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'parentId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'name', 'parentId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidId(data.parentId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFile(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'folderId', 'name', 'sizeBytes',
+          'pageCount', 'accessGranted', 'offlineCached', 'tags',
+          'dateLabel', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'folderId', 'name', 'sizeBytes',
+          'pageCount', 'accessGranted', 'offlineCached', 'tags',
+          'dateLabel', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.folderId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 524288000 &&
+        data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 5000 &&
+        data.accessGranted is bool &&
+        data.offlineCached is bool &&
+        data.tags is list && data.tags.size() <= 10 &&
+        (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 32)) &&
+        data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnnotation(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'fileId', 'pageNumber', 'kind',
+          'color', 'strokeWidth', 'opacity', 'points', 'rects',
+          'noteText', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'fileId', 'pageNumber', 'kind',
+          'color', 'strokeWidth', 'opacity', 'points', 'rects',
+          'noteText', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.fileId) &&
+        data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 5000 &&
+        data.kind in ['pen', 'highlighter', 'text-highlight', 'note'] &&
+        data.color is string && data.color.size() >= 4 && data.color.size() <= 32 &&
+        data.strokeWidth is number && data.strokeWidth >= 0 && data.strokeWidth <= 40 &&
+        data.opacity is number && data.opacity >= 0.05 && data.opacity <= 1.0 &&
+        data.points is list && data.points.size() <= 500 &&
+        (data.points.size() == 0 || data.points[0] is map) &&
+        data.rects is list && data.rects.size() <= 50 &&
+        (data.rects.size() == 0 || data.rects[0] is map) &&
+        data.noteText is string && data.noteText.size() <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFileChunk(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'fileId', 'index', 'totalChunks', 'payload', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'fileId', 'index', 'totalChunks', 'payload', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.fileId) &&
+        data.index is int && data.index >= 0 && data.index < 20 &&
+        data.totalChunks is int && data.totalChunks >= 1 && data.totalChunks <= 20 &&
+        data.payload is string && data.payload.size() >= 1 && data.payload.size() <= 450000 &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'displayName', 'updatedAt']);
+      allow delete: if false;
+
+      match /folders/{folderId} {
+        allow get: if isValidId(userId) && isValidId(folderId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(folderId) &&
+          isOwner(userId) &&
+          isValidFolder(incoming()) &&
+          incoming().id == folderId &&
+          incoming().ownerId == userId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(folderId) &&
+          isOwner(userId) &&
+          isValidFolder(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'parentId', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(folderId) && isOwner(userId);
+      }
+
+      match /files/{fileId} {
+        allow get: if isValidId(userId) && isValidId(fileId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(fileId) &&
+          isOwner(userId) &&
+          isValidFile(incoming()) &&
+          incoming().id == fileId &&
+          incoming().ownerId == userId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(fileId) &&
+          isOwner(userId) &&
+          isValidFile(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'folderId', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['accessGranted', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['offlineCached', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['tags', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['pageCount', 'sizeBytes', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(fileId) && isOwner(userId);
+
+        match /annotations/{annotationId} {
+          allow get: if isValidId(userId) && isValidId(fileId) && isValidId(annotationId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(fileId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+          allow create: if isValidId(userId) &&
+            isValidId(fileId) &&
+            isValidId(annotationId) &&
+            isOwner(userId) &&
+            isValidAnnotation(incoming()) &&
+            incoming().id == annotationId &&
+            incoming().fileId == fileId &&
+            incoming().ownerId == userId &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            hasFileAccess(userId, fileId);
+          allow update: if isValidId(userId) &&
+            isValidId(fileId) &&
+            isValidId(annotationId) &&
+            isOwner(userId) &&
+            isValidAnnotation(incoming()) &&
+            incoming().id == existing().id &&
+            incoming().fileId == existing().fileId &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            hasFileAccess(userId, fileId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['noteText', 'color', 'points', 'rects', 'updatedAt']);
+          allow delete: if isValidId(userId) && isValidId(fileId) && isValidId(annotationId) && isOwner(userId);
+        }
+
+        match /chunks/{chunkId} {
+          allow get: if isValidId(userId) && isValidId(fileId) && isValidId(chunkId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(fileId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+          allow create: if isValidId(userId) &&
+            isValidId(fileId) &&
+            isValidId(chunkId) &&
+            isOwner(userId) &&
+            isValidFileChunk(incoming()) &&
+            incoming().id == chunkId &&
+            incoming().fileId == fileId &&
+            incoming().ownerId == userId &&
+            incoming().createdAt == request.time &&
+            hasFileAccess(userId, fileId);
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(fileId) && isValidId(chunkId) && isOwner(userId);
+        }
+      }
+    }
+  }
+}

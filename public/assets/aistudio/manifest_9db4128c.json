@@ -1,0 +1,40 @@
+{
+  "background_color": "#ffffff",
+  "description": "File manager pdf viewer and manage the folder.",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Notes",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Note",
+  "start_url": "/",
+  "theme_color": "#0f1217",
+  "icons": [
+    {
+      "src": "https://ais-pre-k7sggsb2fgh2ckcxhumbre-530599582731.asia-northeast1.run.app/icon.svg",
+      "type": "image/svg+xml",
+      "isSquare": false,
+      "isPng": false,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 0,
+      "is512x512": false,
+      "is256x256": false,
+      "is192x192": false
+    },
+    {
+      "src": "https://ais-pre-k7sggsb2fgh2ckcxhumbre-530599582731.asia-northeast1.run.app/apple-touch-icon.png",
+      "type": "image/png",
+      "sizes": "180x180",
+      "isSquare": true,
+      "isPng": true,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 180,
+      "is512x512": false,
+      "is256x256": false,
+      "is192x192": false
+    }
+  ],
+  "id": "Master"
+}

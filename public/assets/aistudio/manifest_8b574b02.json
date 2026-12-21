@@ -1,0 +1,30 @@
+{
+  "background_color": "#362d2d",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Notes",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Note",
+  "start_url": "/",
+  "theme_color": "#862323",
+  "icons": [
+    {
+      "src": "https://ais-dev-nuiqwn5ht2l2btgukk75wu-530599582731.asia-northeast1.run.app/favicon.ico",
+      "type": "image/x-icon",
+      "isSquare": false,
+      "isPng": false,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 0,
+      "is512x512": false,
+      "is256x256": false,
+      "is192x192": false
+    }
+  ],
+  "id": "Priyanshu kumar ",
+  "description": "For managing file and pdf.",
+  "categories": [
+    "productivity"
+  ]
+}
